@@ -1,0 +1,302 @@
+package Doubleproduct;
+
+import com.github.javafaker.Faker;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+import org.testng.annotations.Test;
+
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Random;
+
+public class doubleproduct {
+    @Test(priority = 2)
+    public static void test2() throws InterruptedException, IOException {
+
+
+        String excelFilePath = "C:\\Users\\202356\\OneDrive - RCG Global Services, Inc\\Automation_UnifiedFramework\\src\\test\\resources\\POC_data_sheet_v1.1.xlsx";
+        String sheetName = "Bulk orders";
+
+        FileInputStream file = new FileInputStream(excelFilePath);
+        Workbook workbook = new XSSFWorkbook(file);
+        Sheet sheet = workbook.getSheet(sheetName);
+
+        WebDriver driver = new ChromeDriver();
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        Row row;
+        int rowIndex = 7;
+
+        for (int i = 7; i <= 10; i++) {
+            row = sheet.getRow(i);
+
+//                        String email = row.getCell(5).getStringCellValue();     // Column F
+//                        String password = row.getCell(6).getStringCellValue();  // Column G
+
+            if (row.getCell(5) != null && row.getCell(6) != null) {
+                String email = row.getCell(5).getStringCellValue();
+                String password = row.getCell(6).getStringCellValue();
+                // proceed with login
+
+
+                driver.get("https://demowebshop.tricentis.com/login");
+                driver.manage().window().maximize();
+                Thread.sleep(2000);
+
+                JavascriptExecutor js = (JavascriptExecutor) driver;
+                js.executeScript("document.body.style.zoom='80%'");
+                Thread.sleep(2000);
+
+                driver.findElement(By.id("Email")).sendKeys(email);
+                driver.findElement(By.id("Password")).sendKeys(password);
+                driver.findElement(By.className("login-button")).click();
+                // driver.manage().deleteAllCookies();
+                Thread.sleep(2000);
+
+                System.out.println("Login attempted for: " + email);
+
+
+                // Get all product title elements
+                // List<WebElement> products = driver.findElements(By.xpath("//h2[@class='product-title']"));
+                //System.out.println(products.size());
+
+// Track previously selected index
+                int previousIndex = -1;
+
+                for (int j = 0; j < 2; j++) {
+
+                    wait.until(ExpectedConditions.presenceOfAllElementsLocatedBy(By.xpath("//h2[@class='product-title']")));
+
+                    List<WebElement> products = driver.findElements(By.xpath("//h2[@class='product-title']"));
+                    // Pick a random product
+
+                    Random rand = new Random();
+                    int randomIndex;
+
+                    // Ensure a different product is selected
+                    do {
+                        randomIndex = rand.nextInt(products.size());
+                    } while (randomIndex == previousIndex && products.size() > 1);
+
+                    previousIndex = randomIndex;
+                    WebElement randomProduct = products.get(randomIndex);
+
+                    // Click the product
+                    randomProduct.click();
+
+                    WebElement productNameElement = driver.findElement(By.xpath("//div[@class='product-name']/h1[@itemprop='name']"));
+                    String productText = productNameElement.getText();
+                    System.out.println("Product Name: " + productText);
+
+
+                    if (productText.equals("$25 Virtual Gift Card")) {
+                        driver.findElement(By.id("giftcard_2_RecipientName")).sendKeys("Myridius");
+                        driver.findElement(By.id("giftcard_2_RecipientEmail")).sendKeys(email);
+                    } else if (productText.equals("Build your own computer")) {
+                        driver.findElement(By.id("product_attribute_16_3_6_18")).click();
+                    } else if (productText.equals("Simple Computer")) {
+                        driver.findElement(By.id("product_attribute_75_5_31_96")).click();
+                    } else {
+                        System.out.println("Correct selection");
+                    }
+
+                    // Wait for page to load
+
+                    Thread.sleep(2000);
+
+
+                    // Click "Add to cart" button
+                    WebElement addToCartButton = driver.findElement(By.xpath("//input[@value='Add to cart'][1]"));
+                    addToCartButton.click();
+
+                    System.out.println("Added product to cart: ");
+                    driver.navigate().back();
+
+//                                driver.findElement(By.xpath("//a[@class='ico-cart']")).click();
+//                                 driver.findElement((By.xpath("//select[@id='CountryId']"))).click();
+//                                Thread.sleep(2000);
+//                                 driver.findElement(By.xpath("//select[@id='CountryId']/option[text()='United States']")).click();
+
+                    // Wait for cart update
+//                                Thread.sleep(3000);
+//
+                    // Go back to home page
+
+
+                    // Wait before next iteration
+                    Thread.sleep(2000);
+
+
+                }
+Thread.sleep(5000);
+               wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//a[@class='ico-cart']"))).click();
+                //Thread.sleep(4000);
+
+                try {
+                    // Try to wait for the CountryId dropdown to be visible
+                    WebElement countryDropdown = wait.until(
+                            ExpectedConditions.visibilityOfElementLocated(By.xpath("//select[@id='CountryId']"))
+                    );
+                    countryDropdown.click();
+
+                    // Select "United States" from the dropdown
+                    WebElement usOption = driver.findElement(By.xpath("//select[@id='CountryId']/option[text()='United States']"));
+                    usOption.click();
+                    DataFormatter formatter = new DataFormatter();
+                    String zipcode = formatter.formatCellValue(row.getCell(7));
+                    driver.findElement(By.id("ZipPostalCode")).sendKeys(zipcode);
+                    WebElement termsCheckbox = driver.findElement(By.id("termsofservice"));
+                    termsCheckbox.click();
+
+                } catch (Exception e) {
+                    // If the dropdown is not visible within the timeout, click the terms of service checkbox
+                    WebElement termsCheckbox = driver.findElement(By.id("termsofservice"));
+                    termsCheckbox.click();
+                }
+
+                Thread.sleep(4000);
+                driver.findElement(By.id("checkout")).click();
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//select[@id='BillingNewAddress_CountryId']"))).click();
+                //driver.findElement(By.xpath("//select[@id='BillingNewAddress_CountryId']")).click();
+                Thread.sleep(2000);
+
+                driver.findElement(By.xpath("//select[@id='BillingNewAddress_CountryId']/option[text()='United States']")).click();
+                DataFormatter formatter = new DataFormatter();
+                String zipcode = formatter.formatCellValue(row.getCell(7));
+                String city = row.getCell(8).getStringCellValue(); //I
+                String address= row.getCell(9).getStringCellValue(); //J
+                String phoneNumber=formatter.formatCellValue(row.getCell(10));; //k
+
+                driver.findElement(By.id("BillingNewAddress_City")).sendKeys(city);
+                driver.findElement(By.id("BillingNewAddress_Address1")).sendKeys(address);
+                driver.findElement(By.id("BillingNewAddress_ZipPostalCode")).sendKeys(zipcode);
+                driver.findElement(By.id("BillingNewAddress_PhoneNumber")).sendKeys(phoneNumber);
+                Thread.sleep(3000);
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//input[@title='Continue' and @value='Continue'][1]"))).click();
+                //Shipping address
+
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("(//div//input[@class='button-1 new-address-next-step-button' and @value='Continue'])[2]"))).click();
+                //shipping method
+
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("(//div//input[@class='button-1 shipping-method-next-step-button' and @value='Continue'])"))).click();
+
+                //payment method
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("(//div//input[@class='button-1 payment-method-next-step-button' and @value='Continue'])"))).click();
+
+                //payment information
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("(//div//input[@class='button-1 payment-info-next-step-button' and @value='Continue'])"))).click();
+
+                //confirm
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("(//div//input[@class='button-1 confirm-order-next-step-button' and @value='Confirm'])"))).click();
+
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//a[contains(text(),'Click here for order details')]"))).click();
+
+                // Locate the element containing the order number
+                WebElement orderElement = driver.findElement(By.cssSelector("div.order-number strong"));
+
+                // Extract the text
+                String orderText = orderElement.getText(); // e.g., "Order #2113567"
+
+                // Use regex to extract just the number
+                String orderNumber = orderText.replaceAll("[^\\d]", "");
+
+                // Print or use the order number
+                System.out.println("Order Number: " + orderNumber);
+
+
+                List<WebElement> elements = driver.findElements(By.xpath("//td[@class='a-left name']//a"));
+
+// Store texts into separate strings
+                String firstproduct = elements.get(0).getText();
+                String secondproduct = elements.get(1).getText();
+
+
+                // Locate the shipping info section
+                WebElement shippingInfo = driver.findElement(By.className("shipping-info"));
+
+// List of class names to capture
+                String[] fields = {"name", "email", "phone", "fax", "address1", "city-state-zip ", "country"};
+
+// StringBuilder to store the result line by line
+                StringBuilder result = new StringBuilder();
+
+                for (String field : fields) {
+                    // WebElement element = shippingInfo.findElement(By.className(field));
+                    WebElement element = shippingInfo.findElement(By.cssSelector("." + field.trim().replace(" ", ".")));
+                    String text = element.getText().trim();
+                    result.append(text).append("\n"); // Add each field on a new line
+                }
+
+// Final string with each field on a separate line
+                String shippingaddress = result.toString();
+                System.out.println(shippingaddress);
+                //payment method COD
+                WebElement COD = driver.findElement(By.xpath("//ul[@class='billing-info']//li[10]"));
+                //td[@class='cart-total-right']//strong
+                WebElement total_amnt= driver.findElement(By.xpath("//td[@class='cart-total-right']//strong"));
+                // Get and print the text
+                String paymethod = COD.getText();
+                String order_amnt=total_amnt.getText();
+
+// -----------------------------------------------------------------------------------------------------
+
+
+                row = sheet.getRow(rowIndex);
+                            if (row == null) {
+                                row = sheet.createRow(rowIndex);  // Only create if it doesn't exist
+                            }
+
+                String currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+                row.createCell(12).setCellValue(currentDate);
+
+                String currentTime = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+
+
+                row.createCell(13).setCellValue(currentTime);
+                row.createCell(14).setCellValue(firstproduct);
+                row.createCell(15).setCellValue(secondproduct);
+                row.createCell(16).setCellValue(orderNumber);
+
+                Cell cellH = row.createCell(17);
+                cellH.setCellValue(shippingaddress);
+
+                CellStyle style = workbook.createCellStyle();
+                style.setWrapText(true);
+                cellH.setCellStyle(style);
+                row.createCell(18).setCellValue(paymethod);
+                row.createCell(19).setCellValue( order_amnt);
+
+
+// ✅ Move to the next row after processing the current one
+                rowIndex++;
+
+
+            }
+        }
+
+        driver.quit();
+        // workbook.close();
+        file.close();
+
+        // Save changes to Excel
+        FileOutputStream outFile = new FileOutputStream("C:\\Users\\202356\\OneDrive - RCG Global Services, Inc\\Automation_UnifiedFramework\\src\\test\\resources\\POC_data_sheet_v1.1.xlsx");
+        workbook.write(outFile);
+        outFile.close();
+        workbook.close();
+
+
+    }
+
+}
